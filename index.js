@@ -1,109 +1,80 @@
- import express from "express";
+import express from "express";
 import bodyParser from "body-parser";
-import fs from "fs";
-import { parse } from "csv-parse";
-import pg from "pg";
+import { pg } from "pg"; // نستخدم مكتبة pg للاتصال بالقاعدة
 import path from "path";
-import quiz from "./data.json" with { type: "json" };
+import { fileURLToPath } from "url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const app = express();
-const port = 3000;
-const parser = parse({ columns: true }, function (err, results) {});
 
+// إعداد الاتصال بقاعدة البيانات باستخدام المتغيرات التي حقنها Vercel تلقائياً
+const db = new pg.Client({
+  connectionString: process.env.POSTGRES_URL + "?sslmode=require",
+});
+db.connect();
+
+app.set('view engine', 'ejs');
+app.set('views', path.join(__dirname, 'views'));
+app.use(express.static(path.join(__dirname, "public")));
 app.use(bodyParser.urlencoded({ extended: true }));
-app.use(express.static("public"));
 app.use(express.json());
 
-const filePath = path.join(process.cwd(), "data.json");
-
-async function checkVisisted() {
-    const result = await quiz; // أو JSON المقروء
-
-    let countries = [];
-
-    result.forEach((country, index) => {
-        if (country && country.country_code) {
-            countries.push(country.country_code.toUpperCase());
-        } else {
-            console.warn("Skipped invalid country at index:", index, country);
-        }
-    });
-
-    return countries;
+// جلب البلاد التي تمت زيارتها من قاعدة البيانات
+async function checkVisited() {
+  const result = await db.query("SELECT country_code FROM visited_countries");
+  let countries = [];
+  result.rows.forEach((country) => {
+    countries.push(country.country_code);
+  });
+  return countries;
 }
 
 app.get("/", async (req, res) => {
-    //Write your code here.
-    const countries = await checkVisisted();
-    console.log(countries);
-
-    res.render("index.ejs", { countries: countries, total: countries.length });
+  const countries = await checkVisited();
+  res.render("index", { countries: countries, total: countries.length });
 });
 
+// إضافة بلد جديد
 app.post("/add", async (req, res) => {
-    try {
-        const newCountry = req.body.country_code?.toUpperCase();
+  const input = req.body.country_code?.toUpperCase();
 
-        if (!newCountry) {
-            console.warn("Empty country_code received!");
-            return res.redirect("/");
-        }
-
-        const data = JSON.parse(fs.readFileSync(filePath, "utf-8"));
-
-        // منع التكرار
-        const exists = data.some(c => c.country_code === newCountry);
-
-        if (!exists) {
-            const newId = data.length
-                ? Math.max(...data.map(c => c.id)) + 1
-                : 1;
-
-            data.push({
-                id: newId,
-                country_code: newCountry
-            });
-
-            fs.writeFileSync(filePath, JSON.stringify(data, null, 2));
-        }
-
-        res.redirect("/");
-    } catch (err) {
-        console.error(err);
-        res.status(500).send("Error adding country");
-    }
+  try {
+    // التحقق من وجود الكود في جدول البلاد الأصلي (إذا كان لديك جدول حواصم) أو إضافته مباشرة
+    await db.query("INSERT INTO visited_countries (country_code) VALUES ($1)", [input]);
+    res.redirect("/");
+  } catch (err) {
+    console.log(err);
+    res.redirect("/"); // قد يكون الخطأ بسبب تكرار البلد
+  }
 });
 
-app.post("/delete", (req, res) => {
-    try {
-        const codeToDelete = req.body.country_code?.toUpperCase();
-        if (!codeToDelete) return res.redirect("/");
-
-        const data = JSON.parse(fs.readFileSync(filePath, "utf-8"));
-
-        const newData = data.filter(c => c.country_code !== codeToDelete);
-
-        fs.writeFileSync(filePath, JSON.stringify(newData, null, 2));
-
-        res.redirect("/");
-    } catch (err) {
-        console.error(err);
-        res.status(500).send("Error deleting country");
-    }
+// حذف بلد معين
+app.post("/delete", async (req, res) => {
+  const codeToDelete = req.body.country_code?.toUpperCase();
+  try {
+    await db.query("DELETE FROM visited_countries WHERE country_code = $1", [codeToDelete]);
+    res.redirect("/");
+  } catch (err) {
+    console.log(err);
+    res.redirect("/");
+  }
 });
 
-app.post("/clearAll", (req, res) => {
-    try {
-        const emptyData = [];
-        fs.writeFileSync(filePath, JSON.stringify(emptyData, null, 2));
-
-        res.redirect("/");
-    } catch (err) {
-        console.error(err);
-        res.status(500).send("Error deleting country");
-    }
+// مسح كل البلاد
+app.post("/clearAll", async (req, res) => {
+  try {
+    await db.query("DELETE FROM visited_countries");
+    res.redirect("/");
+  } catch (err) {
+    console.log(err);
+    res.redirect("/");
+  }
 });
 
-app.listen(port, () => {
-    console.log(`Server running on http://localhost:${port}`);
-});
+export default app;
+
+if (process.env.NODE_ENV !== 'production') {
+  app.listen(3000, () => console.log("Server running on port 3000"));
+}
