@@ -14,6 +14,17 @@ const db = new pg.Client({
   connectionString: process.env.POSTGRES_URL + "?sslmode=require",
 });
 db.connect();
+db.connect();
+
+// إضافة هذا الجزء لإنشاء الجدول تلقائياً
+db.query(`
+  CREATE TABLE IF NOT EXISTS visited_countries (
+    id SERIAL PRIMARY KEY,
+    country_code CHAR(2) NOT NULL UNIQUE
+  );
+`).then(() => console.log("Table is ready"))
+  .catch(err => console.error("Error creating table:", err));
+
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
