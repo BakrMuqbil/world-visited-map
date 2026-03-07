@@ -1,118 +1,80 @@
 # 🌍 World Visited Countries Map
 
-A Node.js + Express web app to track countries you've visited on an
-interactive SVG world map.\
-Visited countries are highlighted using **ISO 3166-1 alpha-2** country
-codes.
+A Node.js + Express web app to track countries you've visited on an interactive SVG world map.  
+Visited countries are highlighted using **ISO 3166-1 alpha-2** country codes.
 
 ![Preview](./preview.png)
 
-------------------------------------------------------------------------
+---
 
 ## ✨ Features
+- 🌎 **Interactive Map**: Visualize your travels on a dynamic SVG world map.
+- 💾 **Persistent SQL Storage**: Data is stored securely in a **PostgreSQL** database (Neon), ensuring it remains permanent on Vercel.
+- 🛠️ **Full CRUD**: Add, delete, and clear visited countries with real-time updates.
+- 🚀 **Cloud Optimized**: Fully compatible with ES Modules and Vercel Serverless Functions.
 
--   🌎 Interactive SVG world map
--   ➕ Add a visited country
--   ❌ Delete a specific country
--   🧹 Clear all visited countries
--   🔢 Auto-updating total count
--   💾 Persistent storage with JSON
-
-------------------------------------------------------------------------
+---
 
 ## 🛠️ Tech Stack
+- **Backend**: Node.js, Express.js.
+- **Frontend**: EJS, CSS, SVG.
+- **Database**: PostgreSQL (Neon Serverless).
+- **Deployment**: Vercel.
 
--   Node.js
--   Express.js
--   EJS
--   SVG
--   File System (fs)
-
-------------------------------------------------------------------------
+---
 
 ## 📂 Project Structure
+```text
+project-root/
+├── public/            # Static assets (CSS, images)
+├── views/             # EJS templates (index.ejs)
+├── index.js           # Server logic & Database connection
+├── vercel.json        # Vercel deployment config
+├── package.json       # Dependencies (express, pg, ejs)
+└── README.md          # Project documentation
 
-    project-root/
-    │
-    ├── public/            # Static assets (CSS, images)
-    ├── views/             # EJS templates
-    │   └── index.ejs
-    ├── data.json          # Stored visited countries
-    ├── index.js           # Server entry point
-    ├── package.json
-    └── README.md
+## ⚙️ Database Setup (PostgreSQL)
+1) Environment Variables
+Add your connection string to your .env file or Vercel Environment Variables:
+DATABASE_URL=postgres://user:password@hostname/dbname?sslmode=require
 
-------------------------------------------------------------------------
+2) Table Schema
+The app automatically initializes the table, but you can create it manually using this SQL command:
+CREATE TABLE IF NOT EXISTS visited_countries (
+    id SERIAL PRIMARY KEY,
+    country_code CHAR(2) NOT NULL UNIQUE
+);
 
-## 📄 Data Format
+3) Connection Logic (ES Modules)
+To ensure compatibility with Node.js ESM and the pg library, we use the following approach:
+import pkg from 'pg';
+const { Client } = pkg;
 
-Countries are stored as objects in `data.json`:
+const db = new Client({
+  connectionString: process.env.DATABASE_URL + "?sslmode=require",
+});
+await db.connect();
 
-``` json
-[
-  { "id": 1, "country_code": "US" },
-  { "id": 2, "country_code": "FR" }
-]
-```
-
-> Country codes must be **uppercase** and exactly **two letters**.
-
-------------------------------------------------------------------------
-
-## ▶️ Getting Started
-
-### 1) Install dependencies
-
-``` bash
+▶️ Getting Started
+1) Install dependencies
 npm install
-```
 
-### 2) Run the server
-
-``` bash
+2) Run the server
 node index.js
 # or
 nodemon index.js
-```
 
-### 3) Open in browser
-
-    http://localhost:3000
-
-------------------------------------------------------------------------
-
-## 🧪 Usage
-
--   **ADD**: Enter a country code (e.g., `DE`, `YE`, `US`) and click
-    **ADD**
--   **DELETE**: Enter a country code and click **DELETE**
--   **CLEAR**: Click **CLEAR** to remove all countries
-
-The map updates automatically.
-
-------------------------------------------------------------------------
-
-## 🧠 Notes
-
--   SVG paths use `<path id="COUNTRY_CODE">`; the code must match
-    exactly.
--   Data persists after page reload.
-
-------------------------------------------------------------------------
-
-## 🚀 Roadmap
-
--   Country dropdown / autocomplete
--   Database support
--   Confirmation dialogs
--   Mobile responsiveness
-
-------------------------------------------------------------------------
-
-## 👤 Author
-
-**Bakr Mohammed**
-
-------------------------------------------------------------------------
-
+3) Open in browser
+Access the app at: http://localhost:3000
+🧪 Usage
+ADD: Enter a 2-letter country code (e.g., DE, YE, US) and click ADD.
+DELETE: Enter the country code and click DELETE to remove it from your map.
+CLEAR: Click CLEAR to wipe all records from the database.
+🚀 Roadmap
+[x] Persistent Database support (PostgreSQL).
+[ ] Country dropdown / autocomplete.
+[ ] Mobile responsiveness.
+[ ] Multi-user support.
+👤 Author
+Bakr Mohammed Muqbil Full-stack Software Developer.
 Happy mapping ✈️🌍
