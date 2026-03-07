@@ -1,7 +1,7 @@
 import express from "express";
 import bodyParser from "body-parser";
-import pkg from 'pg'; // استيراد الحزمة بالكامل
-const { Client } = pkg; // استخراج Client منها
+import pkg from 'pg'; 
+const { Client } = pkg; 
 import path from "path";
 import { fileURLToPath } from "url";
 
@@ -59,6 +59,33 @@ app.post("/add", async (req, res) => {
   }
 });
 
-// أضف مسارات Delete و ClearAll هنا بنفس الطريقة باستخدام db.query
+app.post("/delete", async (req, res) => {
+    try {
+        const codeToDelete = req.body.country_code?.toUpperCase();
+        if (!codeToDelete) return res.redirect("/");
+
+        // بدلاً من Filter على المصفوفة، نستخدم DELETE في قاعدة البيانات
+        await db.query("DELETE FROM visited_countries WHERE country_code = $1", [codeToDelete]);
+
+        res.redirect("/");
+    } catch (err) {
+        console.error(err);
+        res.status(500).send("Error deleting country");
+    }
+});
+
+
+app.post("/clearAll", async (req, res) => {
+    try {
+        // بدلاً من كتابة مصفوفة فارغة في ملف، نفرغ الجدول تماماً
+        await db.query("DELETE FROM visited_countries");
+
+        res.redirect("/");
+    } catch (err) {
+        console.error(err);
+        res.status(500).send("Error clearing data");
+    }
+});
+
 
 export default app;
