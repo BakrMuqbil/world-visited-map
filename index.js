@@ -1,54 +1,75 @@
-import express from "express";
+ import express from "express";
 import bodyParser from "body-parser";
 import fs from "fs";
+import { parse } from "csv-parse";
+import pg from "pg";
 import path from "path";
-import { fileURLToPath } from "url";
 import quiz from "./data.json" with { type: "json" };
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
 const app = express();
-const filePath = path.join(process.cwd(), "data.json");
+const port = 3000;
+const parser = parse({ columns: true }, function (err, results) {});
 
-// إعدادات المسارات والمحرك لضمان عملها على السيرفر
-app.set('view engine', 'ejs');
-app.set('views', path.join(__dirname, 'views'));
-app.use(express.static(path.join(__dirname, "public")));
 app.use(bodyParser.urlencoded({ extended: true }));
+app.use(express.static("public"));
 app.use(express.json());
 
-// دالة لجلب الأكواد من الملف
+const filePath = path.join(process.cwd(), "data.json");
+
 async function checkVisisted() {
-    try {
-        const data = JSON.parse(fs.readFileSync(filePath, "utf-8"));
-        return data.map(country => country.country_code?.toUpperCase()).filter(Boolean);
-    } catch (err) {
-        console.error("Error reading data.json:", err);
-        return [];
-    }
+    const result = await quiz; // أو JSON المقروء
+
+    let countries = [];
+
+    result.forEach((country, index) => {
+        if (country && country.country_code) {
+            countries.push(country.country_code.toUpperCase());
+        } else {
+            console.warn("Skipped invalid country at index:", index, country);
+        }
+    });
+
+    return countries;
 }
 
 app.get("/", async (req, res) => {
+    //Write your code here.
     const countries = await checkVisisted();
-    res.render("index", { countries: countries, total: countries.length });
+    console.log(countries);
+
+    res.render("index.ejs", { countries: countries, total: countries.length });
 });
 
 app.post("/add", async (req, res) => {
     try {
         const newCountry = req.body.country_code?.toUpperCase();
-        if (!newCountry) return res.redirect("/");
+
+        if (!newCountry) {
+            console.warn("Empty country_code received!");
+            return res.redirect("/");
+        }
 
         const data = JSON.parse(fs.readFileSync(filePath, "utf-8"));
+
+        // منع التكرار
         const exists = data.some(c => c.country_code === newCountry);
 
         if (!exists) {
-            const newId = data.length ? Math.max(...data.map(c => c.id)) + 1 : 1;
-            data.push({ id: newId, country_code: newCountry });
+            const newId = data.length
+                ? Math.max(...data.map(c => c.id)) + 1
+                : 1;
+
+            data.push({
+                id: newId,
+                country_code: newCountry
+            });
+
             fs.writeFileSync(filePath, JSON.stringify(data, null, 2));
         }
+
         res.redirect("/");
     } catch (err) {
+        console.error(err);
         res.status(500).send("Error adding country");
     }
 });
@@ -56,31 +77,33 @@ app.post("/add", async (req, res) => {
 app.post("/delete", (req, res) => {
     try {
         const codeToDelete = req.body.country_code?.toUpperCase();
+        if (!codeToDelete) return res.redirect("/");
+
         const data = JSON.parse(fs.readFileSync(filePath, "utf-8"));
+
         const newData = data.filter(c => c.country_code !== codeToDelete);
+
         fs.writeFileSync(filePath, JSON.stringify(newData, null, 2));
+
         res.redirect("/");
     } catch (err) {
+        console.error(err);
         res.status(500).send("Error deleting country");
     }
 });
 
 app.post("/clearAll", (req, res) => {
     try {
-        fs.writeFileSync(filePath, JSON.stringify([], null, 2));
+        const emptyData = [];
+        fs.writeFileSync(filePath, JSON.stringify(emptyData, null, 2));
+
         res.redirect("/");
     } catch (err) {
-        res.status(500).send("Error clearing data");
+        console.error(err);
+        res.status(500).send("Error deleting country");
     }
 });
 
-
-export default app;
-
-// تشغيل السيرفر محلياً فقط للتطوير
-if (process.env.NODE_ENV !== 'production') {
-    const port = 3000;
-    app.listen(port, () => {
-        console.log(`Server running on http://localhost:${port}`);
-    });
-}
+app.listen(port, () => {
+    console.log(`Server running on http://localhost:${port}`);
+});
