@@ -11,7 +11,7 @@ const app = express();
 
 // إعداد الاتصال بقاعدة البيانات باستخدام المتغيرات التي حقنها Vercel تلقائياً
 const db = new pg.Client({
-  connectionString: process.env.POSTGRES_URL + "?sslmode=require",
+  connectionString: process.env.DATABASE_URL + "?sslmode=require",
 });
 db.connect();
 db.connect();
